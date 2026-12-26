@@ -9,6 +9,10 @@ from position_tracker.models import Position
 from position_tracker.settings import Settings
 
 
+class LoginRequired(ValueError):
+    """The firm redirected an active session to interactive login."""
+
+
 class FirmScraper(ABC):
     """Base class for a single institution's scraping logic.
 
@@ -19,6 +23,7 @@ class FirmScraper(ABC):
     def __init__(self, config: FirmConfig, settings: Settings) -> None:
         self.config = config
         self.settings = settings
+        self.session_needs_update = False
         self.ignored_accounts: list[str] = []
         """Account names skipped during scraping (e.g. a "view" with no account
         number of its own), populated by scrape_positions for the runner to report."""

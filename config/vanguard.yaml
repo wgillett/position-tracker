@@ -2,51 +2,42 @@ firm: vanguard
 login_url: https://investor.vanguard.com/
 positions_url: https://www.vanguard.com/en/investor/portfolio/investments/
 
-# CSS selectors used to scrape the Holdings page (login-state detection is
-# URL-based and needs no selector -- see VanguardScraper.is_logged_in).
+# CSS selectors used to scrape the Holdings page.
 #
-# Each brokerage account renders as its own accordion, tagged with a
-# data-testid of "account-id:<accountId>" (accountId is Vanguard's internal
-# id, not the account number). Its heading text combines the account holder,
+# Account accordions use account-id or data-account-id. Older layouts used
+# data-testid="account-id:<id>". These internal IDs are for matching only.
+# The heading text combines the account holder,
 # the account type, and a partly-masked account number, e.g.:
 #   "Walter Gillett — Traditional IRA Brokerage Account — 12345678*"
-# VanguardScraper splits on the em dash to get account_name (everything
+# VanguardScraper splits on spaced dashes to get account_name (everything
 # before the number, e.g. "Walter Gillett — Traditional IRA Brokerage
 # Account" -- the holder's name distinguishes accounts of the same type held
 # by different family members) and re-masks the trailing digits to the last 4
 # (see mask_account_number) rather than trusting Vanguard's own masking.
 #
-# Each account's holdings render in their own <table>, grouped under
-# category-header rows (e.g. "Mutual funds", "Stocks") that share the
-# holding_row shape structurally (both are <tr>s) but use scope="colgroup"
-# instead of scope="row" on their lone cell -- the holding_row selector's
-# :has(th[scope='row']) excludes them.
-#
-# The table has no per-cell data-testid/class for quantity or balance (unlike
-# Fidelity's grid), only on the *header* cells (quantity-column,
-# current-balance-column). VanguardScraper finds each header's position among
-# its <tr>'s element children and reads the same position in each body row,
-# so column reordering doesn't silently misattribute values.
-#
-# The settlement (sweep) fund balance is NOT a row in this table -- it renders
-# in a separate "Account balance details" card instead, wrapped in an
-# <app-settlement-fund> custom element (settlement_fund_section; it has no
-# data-testid, confirmed by inspecting the live page). That card's markup has no symbol anywhere, so VanguardScraper maps
-# the fund's display name to a symbol by hand (see _SETTLEMENT_FUND_SYMBOLS in
-# scrapers/vanguard.py) and assumes shares == dollar value, since the fund's
-# NAV is fixed at $1. Each card is matched to its account via the account id
-# embedded in settlement_fund_name's href, not DOM nesting under
-# account_container (that hasn't been confirmed against the live page).
+# The summary and holdings tables both show settlement balances. Only the
+# holdings table has sortable column headings and a row for each investment.
+# Older layouts use a separate settlement card linked by internal account ID.
 selectors:
-  account_container: "[data-testid^='account-id:']"
-  account_heading: ".c11n-accordion__heading"
-  expand_accounts_button: "[data-testid='expand-accounts']"
+  account_container: >-
+    c11n-web-v1-accordion[account-id], c11n-web-v1-accordion[data-account-id],
+    [data-testid^='account-id:']
+  # The short label can omit the number. Prefer the full name, even when hidden.
+  account_full_name: ".account-accordion__full-account-name"
+  account_label: "secure-site-v1-account-name[slot='label']"
+  account_heading: "h2[slot='header'], h2[slot='heading'], .c11n-accordion__heading"
+  walkthrough_got_it: >-
+    .vanguard-walkthrough-popover[role='dialog']:visible
+    button.driver-popover-next-btn:text-is('Got it'):visible
+  account_controls: ".account-accordion-controls"
+  expand_accounts_button: ".account-accordion-controls button:text-is('Expand all')"
   holdings_table: table
   holding_row: "tbody tr:has(th[scope='row'])"
   symbol: .holding-ticker
   description: .holding-name__text
-  quantity_column_header: "thead th[data-testid='quantity-column']"
-  balance_column_header: "thead th[data-testid='current-balance-column']"
+  column_headers: "thead tr:not([aria-hidden='true']) > th"
+  holding_link: "a[href*='holding-details']"
+  holding_name: "div > span"
   settlement_fund_section: app-settlement-fund
   settlement_fund_name: "[data-testid='settlementFundName']"
   settlement_fund_balance: "[data-testid='settlement-fund-balance']"

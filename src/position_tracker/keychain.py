@@ -41,6 +41,24 @@ def load_session(firm: str, ttl_seconds: int) -> dict[str, Any] | None:
     return state
 
 
+def update_session(
+    firm: str, previous: dict[str, Any], current: dict[str, Any], ttl_seconds: int
+) -> bool:
+    """Replace browser state only for the same unexpired login, keeping its original age."""
+    raw = keyring.get_password(_SERVICE, _session_username(firm))
+    if raw is None:
+        return False
+    payload = json.loads(raw)
+    captured_at = datetime.fromisoformat(payload["captured_at"])
+    if (datetime.now(UTC) - captured_at).total_seconds() > ttl_seconds:
+        return False
+    if payload["state"] != previous:
+        return False
+    payload["state"] = current
+    keyring.set_password(_SERVICE, _session_username(firm), json.dumps(payload))
+    return True
+
+
 def clear_session(firm: str) -> None:
     with contextlib.suppress(keyring.errors.PasswordDeleteError):
         keyring.delete_password(_SERVICE, _session_username(firm))

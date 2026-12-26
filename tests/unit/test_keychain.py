@@ -58,3 +58,26 @@ def test_clear_session_removes_stored_value() -> None:
 
 def test_clear_session_absent_is_a_no_op() -> None:
     keychain.clear_session("nonexistent-firm")
+
+
+def test_update_preserves_login_time(fake_keyring: dict[tuple[str, str], str]) -> None:
+    import json
+
+    old: dict[str, object] = {"cookies": []}
+    new = {"cookies": [{"name": "tour", "value": "done"}]}
+    keychain.save_session("vanguard", old)
+    key = next(iter(fake_keyring))
+    before = json.loads(fake_keyring[key])["captured_at"]
+    assert keychain.update_session("vanguard", old, new, 3600)
+    assert keychain.load_session("vanguard", 3600) == new
+    assert json.loads(fake_keyring[key])["captured_at"] == before
+
+
+def test_update_skips_expired_replaced_or_missing_session() -> None:
+    old: dict[str, object] = {"cookies": []}
+    new = {"cookies": [{"name": "tour", "value": "done"}]}
+    assert not keychain.update_session("vanguard", old, new, 3600)
+    keychain.save_session("vanguard", old)
+    assert not keychain.update_session("vanguard", old, new, -1)
+    assert not keychain.update_session("vanguard", new, new, 3600)
+    assert keychain.load_session("vanguard", 3600) == old
